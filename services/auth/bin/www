@@ -1,9 +1,15 @@
+if (process.env.NODE_ENV !== 'production') {
+  require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+}
 var http = require('http');
 var debug = require('debug')('something:server');
 var { redisClient } = require('../app/config/redis');
 var mongoose = require('mongoose');
 var port = normalizePort(process.env.PORT || '8080');
 var server;
+
+var internalPort = normalizePort(process.env.INTERNAL_PORT || '8081');
+var internalServer;
 
 async function start() {
   if (redisClient) {
@@ -16,6 +22,14 @@ async function start() {
   server.listen(port);
   server.on('error', onError);
   server.on('listening', onListening);
+
+  var internalApp = require('../internal');
+  internalServer = http.createServer(internalApp);
+  internalServer.listen(internalPort);
+  internalServer.on('error', function (err) {
+    console.error('Internal server failed:', err.message);
+    process.exit(1);
+  });
 }
 
 start().catch(function (err) {
@@ -74,6 +88,14 @@ function onError(error) {
 var SHUTDOWN_TIMEOUT_MS = 10000;    // must be shorter than the container's stop grace period
 var shuttingDown = false;
 
+
+function closeServer(s) {
+  return new Promise(function (resolve, reject) {
+    if (!s) return resolve();
+    s.close(function (err) { return err ? reject(err) : resolve(); });
+  });
+}
+
 function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -84,19 +106,18 @@ function shutdown(signal) {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
   forceExit.unref();
-  if (!server) process.exit(0);          // signal arrived during startup
-  server.close(async function (err) {
-    if (err) console.error('Error closing HTTP server:', err);
-    try {
+
+  Promise.all([closeServer(server), closeServer(internalServer)])
+    .then(async function () {
       await mongoose.connection.close();
       if (redisClient && redisClient.isOpen) await redisClient.close();
       console.log('Shutdown complete');
-      process.exit(err ? 1 : 0);
-    } catch (e) {
-      console.error('Error closing database connection:', e);
+      process.exit(0);
+    })
+    .catch(function (err) {
+      console.error('Error during shutdown:', err);
       process.exit(1);
-    }
-  })
+    });
 }
 
 process.on('SIGTERM', function () { shutdown('SIGTERM'); });   // Docker / Kubernetes

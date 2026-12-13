@@ -1,3 +1,6 @@
+if (process.env.NODE_ENV !== 'production') {
+  require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+}
 var http = require('http');
 var debug = require('debug')('something:server');
 var { redisClient } = require('../app/config/redis');

@@ -1,8 +1,3 @@
-// If we're not in a production environment, load environment variables from a .env file
-if (process.env.NODE_ENV !== "production") {
-  require('dotenv').config({ path: require('path').join(__dirname, '.env') });
-}
-
 const createError = require('http-errors');
 const express = require('express');
 const cookieParser = require('cookie-parser');
