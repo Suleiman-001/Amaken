@@ -1,25 +1,19 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: backend-config
-  namespace: amaken
-data:
-  NODE_ENV: "production"
-  ALLOWED_ORIGIN: "http://localhost"
-  TRUST_PROXY: "2"              # Envoy (Gateway) + nginx
-  SLOT_CAPACITY: "40"
-  RESTAURANT_TIMEZONE: "Europe/Rome"
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
   name: mongo-init
   namespace: amaken
 data:
-  create-app-user.js: |
-    // Runs ONCE, on first start with an empty data directory (Mongo image's init mechanism)
-    db.getSiblingDB('amaken').createUser({
-      user: process.env.MONGO_APP_USERNAME,
-      pwd: process.env.MONGO_APP_PASSWORD,
-      roles: [{ role: 'readWrite', db: 'amaken' }],
+  create-service-users.js: |
+    // Runs ONCE, on first start with an EMPTY data directory (the Mongo image's init mechanism).
+    // One user per service, each limited to its own database.
+    db.getSiblingDB('amaken_auth').createUser({
+      user: 'amaken_auth',
+      pwd: process.env.MONGO_AUTH_PASSWORD,
+      roles: [{ role: 'readWrite', db: 'amaken_auth' }],
+    });
+    db.getSiblingDB('amaken_reservations').createUser({
+      user: 'amaken_reservations',
+      pwd: process.env.MONGO_RESERVATIONS_PASSWORD,
+      roles: [{ role: 'readWrite', db: 'amaken_reservations' }],
     });
