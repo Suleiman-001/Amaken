@@ -1,0 +1,30 @@
+{
+  "name": "amaken-reservations",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node ./bin/www",
+    "seed": "node seeds/roles.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "debug": "~2.6.9",
+    "dotenv": "^18.0.4",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0",
+    "http-errors": "~1.6.3",
+    "jsonwebtoken": "^9.0.3",
+    "luxon": "^3.7.2",
+    "mongoose": "^9.9.5",
+    "morgan": "^1.12.0",
+    "rate-limit-redis": "^6.0.2",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "@eslint-react/eslint-plugin": "^5.30.6",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0"
+  }
+}
