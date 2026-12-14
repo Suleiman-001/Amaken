@@ -1,0 +1,137 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-config
+  namespace: amaken
+data:
+  NODE_ENV: "production"
+  ALLOWED_ORIGIN: "http://localhost"
+  TRUST_PROXY: "1"              # after the cutover only Envoy sits in front (explained in 4e-2)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  namespace: amaken
+  labels:
+    app: auth
+spec:
+  selector:
+    app: auth
+  ports:
+    - name: http                # public API; the HTTPRoute will point here
+      port: 8080
+      targetPort: http
+    - name: internal            # service-to-service only; NO route will ever point here
+      port: 8081
+      targetPort: internal
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: amaken
+  labels:
+    app: auth
+  annotations:
+    kubernetes.io/change-cause: "auth 0.1.1: PUT /api/users/:id/roles (was /api/user)"
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: jwt-signing-key
+          secret:
+            secretName: jwt-signing-key
+            defaultMode: 0440
+        - name: jwt-public-key
+          configMap:
+            name: jwt-public-key
+        - name: svc-reservations-public-key
+          configMap:
+            name: svc-reservations-public-key
+      containers:
+        - name: auth
+          image: amaken-auth:0.1.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: internal
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: auth-config
+            - secretRef:
+                name: auth-secrets
+          env:
+            - name: JWT_PRIVATE_KEY_FILE
+              value: /etc/amaken/jwt/private/jwt-private.pem
+            - name: JWT_PUBLIC_KEY_FILE
+              value: /etc/amaken/jwt/public/jwt-public.pem
+            - name: RESERVATIONS_PUBLIC_KEY_FILE
+              value: /etc/amaken/callers/reservations/svc-reservations-public.pem
+          volumeMounts:
+            - name: jwt-signing-key
+              mountPath: /etc/amaken/jwt/private
+              readOnly: true
+            - name: jwt-public-key
+              mountPath: /etc/amaken/jwt/public
+              readOnly: true
+            - name: svc-reservations-public-key
+              mountPath: /etc/amaken/callers/reservations
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

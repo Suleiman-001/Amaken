@@ -1,0 +1,128 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reservations-config
+  namespace: amaken
+data:
+  NODE_ENV: "production"
+  ALLOWED_ORIGIN: "http://localhost"
+  TRUST_PROXY: "1"
+  SLOT_CAPACITY: "40"
+  RESTAURANT_TIMEZONE: "Europe/Rome"
+  AUTH_INTERNAL_URL: "http://auth:8081"   # the Service name + its internal port
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reservations
+  namespace: amaken
+  labels:
+    app: reservations
+spec:
+  selector:
+    app: reservations
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reservations
+  namespace: amaken
+  labels:
+    app: reservations
+  annotations:
+    kubernetes.io/change-cause: "reservations 0.1.0: first release as a separate service"
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: reservations
+  template:
+    metadata:
+      labels:
+        app: reservations
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: jwt-public-key
+          configMap:
+            name: jwt-public-key
+        - name: svc-reservations-key
+          secret:
+            secretName: svc-reservations-key
+            defaultMode: 0440
+      containers:
+        - name: reservations
+          image: amaken-reservations:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: reservations-config
+            - secretRef:
+                name: reservations-secrets
+          env:
+            - name: JWT_PUBLIC_KEY_FILE
+              value: /etc/amaken/jwt/public/jwt-public.pem
+            - name: SERVICE_PRIVATE_KEY_FILE
+              value: /etc/amaken/identity/svc-reservations-private.pem
+          volumeMounts:
+            - name: jwt-public-key
+              mountPath: /etc/amaken/jwt/public
+              readOnly: true
+            - name: svc-reservations-key
+              mountPath: /etc/amaken/identity
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+

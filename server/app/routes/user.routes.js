@@ -6,6 +6,6 @@ const express = require('express');
 const router = express.Router();
 
 router.get('/users', [authJwt.verifyToken, authJwt.isAdmin], users.listUsers)
-router.put('/user/:id/roles', [authJwt.verifyToken, authJwt.isAdmin], setRole.setRole)
+router.put('/users/:id/roles', [authJwt.verifyToken, authJwt.isAdmin], setRole.setRole)
 
 module.exports = router
