@@ -32,7 +32,24 @@ spec:
     - matches:
         - path:
             type: PathPrefix
+            value: /api/auth
+        - path:
+            type: PathPrefix
+            value: /api/users
+      backendRefs:
+        - name: auth
+          port: 8080            # the public port; 8081 is in no route, ever
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/reservation
+      backendRefs:
+        - name: reservations
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
             value: /
       backendRefs:
-        - name: web             # your Service from step 5
+        - name: web
           port: 80
