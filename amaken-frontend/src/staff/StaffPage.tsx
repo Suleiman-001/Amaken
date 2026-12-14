@@ -60,7 +60,7 @@ export default function StaffPage() {
                 </div>
             ) : (
                 <>
-                    <ResultsTable items={data.data} total={data.total} busy={isFetching} canManage={isAdmin} />
+                    <ResultsTable items={data.data} total={data.total} busy={isFetching} canManage={isAdmin} usersUnavailable={data.usersUnavailable ?? false} />
                     <Pagination page={page} totalPages={data.totalPages} onChange={goTo} disabled={isFetching} />
                 </>
             )}
@@ -98,9 +98,10 @@ interface ResultsTableProps {
     total: number;
     busy: boolean;
     canManage: boolean;        // REQUIRED: forgetting it is now a compile error, not a silent bug
+    usersUnavailable: boolean;
 }
 
-function ResultsTable({ items, total, busy, canManage }: ResultsTableProps) {
+function ResultsTable({ items, total, busy, canManage, usersUnavailable }: ResultsTableProps) {
     const location = useLocation();
     // Where the edit page should return to: this exact URL, filters and page included
     const back = location.pathname + location.search;
@@ -129,7 +130,7 @@ function ResultsTable({ items, total, busy, canManage }: ResultsTableProps) {
                         <td>{r.name}</td>
                         <td>{[r.phoneNumber, r.email].filter(Boolean).join(' · ') || '—'}</td>
                         {/* populate() gives null if the user document no longer exists */}
-                        <td>{r.user ? `${r.user.username} (${r.user.email})` : '(deleted user)'}</td>
+                        <td>{r.user ? `${r.user.username} (${r.user.email})` : usersUnavailable ? 'unavailable' : '(deleted user)'}</td>
                         <td>{r.event || '—'}</td>
                         {canManage && (
                             <td>

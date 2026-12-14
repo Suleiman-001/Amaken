@@ -2,7 +2,7 @@ import { createApi, type BaseQueryFn } from '@reduxjs/toolkit/query/react';
 import { api as request, ApiError } from './client';
 import type {
     ApiErrorPayload, AssignableRole, NewReservation, Paginated, PublicUser,
-    Reservation, Scope, StaffReservation, UpdateReservationArg,
+    Reservation, Scope, StaffReservation, UpdateReservationArg, StaffReservationsPage,
 } from '../types/api';
 
 interface RequestArgs {
@@ -70,7 +70,7 @@ export const apiSlice = createApi({
         }),
 
         getStaffReservation: build.query<
-            Paginated<StaffReservation>,
+            StaffReservationsPage,
             { page?: number; limit?: number; from?: string; to?: string }
         >({
             query: ({ page = 1, limit = 20, from, to }) => ({

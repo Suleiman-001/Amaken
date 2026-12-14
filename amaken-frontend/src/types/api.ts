@@ -66,3 +66,7 @@ export interface ApiErrorPayload {
     message: string;
     details?: Record<string, string> // { field: message } from Mongoose validation
 }
+
+export interface StaffReservationsPage extends Paginated<StaffReservation> {
+    usersUnavailable?: boolean
+}
